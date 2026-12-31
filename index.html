@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F1">
+<meta name="description" content="Another Round — 个人饮酒记录：月历图片墙、单位换算与年度统计。">
+<title>Another Round · 饮酒记录</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">AR</span>
+      <div class="brand-text"><h1>Another Round</h1><p>饮酒记录</p></div>
+    </div>
+    <div class="top-actions">
+      <div class="segmented" role="tablist" aria-label="视图切换">
+        <button id="tab-calendar" class="seg active" role="tab" aria-selected="true">月历</button>
+        <button id="tab-stats" class="seg" role="tab" aria-selected="false">统计</button>
+      </div>
+      <button id="btn-add" class="btn primary">＋ 记一杯</button>
+      <div class="more-wrap">
+        <button id="btn-more" class="btn icon" aria-label="更多" aria-expanded="false">···</button>
+        <div id="more-menu" class="menu hidden" role="menu">
+          <button data-act="export" role="menuitem">导出 JSON 备份</button>
+          <button data-act="import" role="menuitem">导入 JSON 数据</button>
+          <button data-act="rules" role="menuitem">口径说明</button>
+          <button data-act="clear" class="danger" role="menuitem">清空全部数据</button>
+        </div>
+      </div>
+      <input type="file" id="file-import" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-calendar" class="view">
+      <div class="cal-head">
+        <div class="cal-nav">
+          <button id="prev-month" class="btn icon" aria-label="上个月">‹</button>
+          <h2 id="cal-title"></h2>
+          <button id="next-month" class="btn icon" aria-label="下个月">›</button>
+        </div>
+        <button id="btn-today" class="btn ghost">回到今天</button>
+      </div>
+      <div class="weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div id="calendar" class="calendar" role="grid" aria-label="当月饮酒月历"></div>
+      <p class="legend">点击日期查看当日记录。格内按具体酒品去重展示图片，最多 3 张（手机 2 张），超出显示 ＋N 种；同日多条同一酒品显示 ×N 条。</p>
+    </section>
+
+    <section id="view-stats" class="view hidden">
+      <div class="stats-head"><h2>本年度饮酒概览</h2><span id="stats-range" class="muted"></span></div>
+      <div id="kpi-grid" class="kpi-grid"></div>
+      <h3 class="section-title">饮酒节律</h3>
+      <div id="rhythm-grid" class="rhythm-grid"></div>
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <div class="card-head"><h3>按酒类分布</h3>
+            <div class="toggle" id="measure-toggle">
+              <button data-m="volume" class="active">按容量</button><button data-m="count">按次数</button>
+            </div>
+          </div>
+          <div id="chart-category"></div>
+        </div>
+        <div class="card chart-card wide">
+          <div class="card-head"><h3>按月份趋势</h3><span class="muted small">容量（ml）与饮酒天数</span></div>
+          <div id="chart-month"></div>
+          <div class="chart-legend"><span><i class="sw vol"></i>饮酒量</span><span><i class="sw day"></i>饮酒天数</span></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><h3>聚会人数概况</h3></div>
+          <div id="chart-people"></div>
+        </div>
+      </div>
+      <div class="card rules-card" id="rules-card">
+        <h3>口径说明</h3>
+        <p class="muted small">所有统计以换算后的 ml 为唯一口径；「饮酒次数」为记录条数，「饮酒天数」为去重日期数，同日多条计 1 天。统计范围为本年 1 月 1 日至今日，随记录实时重算。</p>
+        <table class="rules-table"><thead><tr><th>大类</th><th>录入单位</th><th>换算为 ml</th></tr></thead><tbody id="rules-body"></tbody></table>
+        <p class="muted small">「杯」类可在录入时按次调整杯容量；换算预览会实时显示。编辑记录时按原始单位回显。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">Another Round · 数据仅保存在当前浏览器，请定期导出备份</footer>
+</div>
+
+<div id="modal-form" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="form-title">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="form-title">记一杯</h2><button class="btn icon close" data-close aria-label="关闭">×</button></div>
+    <form id="record-form" class="form" novalidate>
+      <label class="field"><span>日期</span><input type="date" id="f-date" required></label>
+      <label class="field"><span>酒类大类</span><select id="f-cat"></select></label>
+      <label class="field"><span>具体名称</span><select id="f-brand"></select></label>
+      <div id="custom-box" class="custom-box hidden">
+        <label class="field"><span>自定义具体名称</span><input type="text" id="f-custom-name" maxlength="24" placeholder="如：某款地方酒"></label>
+        <label class="field"><span>展示图片</span><select id="f-custom-img"></select></label>
+        <img id="custom-preview" class="custom-preview" alt="所选图片预览">
+      </div>
+      <div class="field-row">
+        <label class="field"><span>饮酒量</span><input type="number" id="f-amount" min="0.1" step="0.1" required placeholder="0"></label>
+        <label class="field unit-field"><span>单位</span><div class="unit-value" id="f-unit">ml</div></label>
+        <label class="field" id="cup-field"><span>杯容量（ml）</span><input type="number" id="f-cup" min="1" step="1"></label>
+      </div>
+      <div class="convert-preview" id="convert-preview">≈ 0 ml</div>
+      <label class="field"><span>聚会人数（含本人）</span><input type="number" id="f-people" min="1" step="1" value="1" required></label>
+      <label class="field"><span>备注（可选）</span><input type="text" id="f-note" maxlength="80" placeholder="场合、地点等"></label>
+      <p class="form-error hidden" id="form-error"></p>
+      <div class="sheet-actions"><button type="button" class="btn ghost" data-close>取消</button><button type="submit" class="btn primary" id="form-submit">保存记录</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="drawer-day" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="day-title">
+  <div class="sheet">
+    <div class="sheet-head"><div><h2 id="day-title"></h2><p class="muted small" id="day-summary"></p></div><button class="btn icon close" data-close aria-label="关闭">×</button></div>
+    <div id="day-list" class="day-list"></div>
+    <div class="sheet-actions"><button class="btn primary" id="btn-add-for-day">＋ 为该日新增</button></div>
+  </div>
+</div>
+
+<div id="modal-confirm" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="sheet compact">
+    <div class="sheet-head"><h2 id="confirm-title">确认</h2></div>
+    <p id="confirm-body" class="confirm-body"></p>
+    <div id="confirm-extra" class="confirm-extra hidden"></div>
+    <div class="sheet-actions"><button class="btn ghost" id="confirm-cancel">取消</button><button class="btn primary" id="confirm-ok">确定</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
