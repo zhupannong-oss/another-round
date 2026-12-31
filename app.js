@@ -7,6 +7,13 @@
   const LIANG_ML = 50;
   const CATMAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
   const BRANDMAP = Object.fromEntries(BRANDS.map(b => [b.id, b]));
+  const COMPANIES = [
+    { id: 'solo', name: '独酌' },
+    { id: 'friends', name: '朋友小聚' },
+    { id: 'crowd', name: '众宾欢也' }
+  ];
+  const COMPANYMAP = Object.fromEntries(COMPANIES.map(c => [c.id, c.name]));
+  const companyOf = r => r.company || (r.people == null ? 'solo' : Number(r.people) === 1 ? 'solo' : Number(r.people) >= 5 ? 'crowd' : 'friends');
 
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -110,6 +117,20 @@
         `<div class="cal-num">${d.getDate()}</div>${imgs}</div>`;
     }
     $('#calendar').innerHTML = html;
+    renderRhythmBar();
+  }
+
+  /* ---------- 月历主页节律条 ---------- */
+  function renderRhythmBar() {
+    const s = stats();
+    const items = [
+      { label: '连续饮酒天数', val: s.cur, unit: '天', sub: `本年度最长 ${s.maxStreak} 天` },
+      { label: '连续未饮酒天数', val: records.length ? s.noDrink : '—', unit: '天', sub: '自今日向前回溯' },
+      { label: '最后一次喝酒距今', val: s.lastDays === null ? '—' : s.lastDays, unit: '天', sub: '今日饮酒为 0 天' }
+    ];
+    $('#rhythm-bar').innerHTML = items.map(i =>
+      `<div class="rb-item"><div><span class="rb-label">${i.label}</span><span class="rb-sub">${i.sub}</span></div>
+       <span class="rb-value">${i.val}<i>${i.unit}</i></span></div>`).join('');
   }
 
   /* ---------- 当日详情 ---------- */
@@ -125,8 +146,8 @@
       return `<div class="day-item">
         <img src="${esc(r.img)}" alt="${esc(r.brandName)}">
         <div class="day-info">
-          <div class="t">${esc(r.brandName)} <span class="muted small">· ${esc(c.name)}</span></div>
-          <div class="d">${amt} ≈ <strong>${fmt(r.volumeMl)} ml</strong> · 聚会 ${esc(r.people)} 人${r.people===1?'（独饮）':''}</div>
+          <div class="t">${esc(r.brandName)} <span class="muted small">· ${esc(c.name)}</span>${r.variant ? `<span class="muted small"> · 款：${esc(r.variant)}</span>` : ''}</div>
+          <div class="d">${amt} ≈ <strong>${fmt(r.volumeMl)} ml</strong> · ${esc(COMPANYMAP[companyOf(r)] || '独酌')}</div>
           ${r.note ? `<div class="n">备注：${esc(r.note)}</div>` : ''}
         </div>
         <div class="day-actions">
@@ -180,7 +201,10 @@
     $('#custom-box').classList.toggle('hidden', $('#f-brand').value !== '__new__');
     $('#f-amount').value = r ? r.amount : '';
     $('#f-cup').value = r && r.cupSizeMl ? r.cupSizeMl : defaultCup($('#f-cat').value);
-    $('#f-people').value = r ? r.people : 1;
+    $('#f-variant').value = r ? (r.variant || '') : '';
+    const co = r ? companyOf(r) : 'solo';
+    const radio = $(`input[name="company"][value="${co}"]`);
+    if (radio) radio.checked = true;
     $('#f-note').value = r ? (r.note || '') : '';
     $('#form-error').classList.add('hidden');
     updateUnitFields();
@@ -190,14 +214,13 @@
   function submitForm(e) {
     e.preventDefault();
     const date = $('#f-date').value, cat = $('#f-cat').value, unit = unitOf(cat);
-    const amount = Number($('#f-amount').value), people = Number($('#f-people').value);
+    const amount = Number($('#f-amount').value), company = ($('input[name="company"]:checked') || {}).value || 'solo';
     const cup = unit === '杯' ? Number($('#f-cup').value) : null;
     const choice = $('#f-brand').value;
     const err = m => { $('#form-error').textContent = m; $('#form-error').classList.remove('hidden'); };
     if (!date) return err('请选择日期。');
     if (date > todayStr()) return err('不能记录未来日期。');
     if (!(amount > 0)) return err('饮酒量须大于 0。');
-    if (!(people >= 1) || !Number.isInteger(people)) return err('聚会人数须为不小于 1 的整数（含本人）。');
     if (unit === '杯' && !(cup > 0)) return err('请填写有效的杯容量。');
 
     let brandId, brandName, img;
@@ -213,8 +236,9 @@
       if (!b) return err('请选择具体名称。');
       brandId = b.id; brandName = b.name; img = b.img;
     }
-    const patch = { date, cat, brandId, brandName, img, amount, unit, cupSizeMl: cup,
-      volumeMl: toMl(cat, amount, unit, cup), people, note: $('#f-note').value.trim() };
+    const patch = { date, cat, brandId, brandName, variant: $('#f-variant').value.trim(), img,
+      amount, unit, cupSizeMl: cup, volumeMl: toMl(cat, amount, unit, cup), company,
+      note: $('#f-note').value.trim() };
     if (editingId) store.update(editingId, patch);
     else store.add({ id: uid('r'), ...patch, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
     hide('#modal-form');
@@ -245,7 +269,7 @@
     const last = records.length ? records.map(r => r.date).sort().pop() : null;
     return { yr, dates, vol, cur, maxStreak, noDrink,
       lastDays: last ? dayDiff(last, t) : null,
-      people: yr.map(r => r.people),
+      companies: yr.map(r => companyOf(r)),
       byCat: CATEGORIES.map(c => {
         const rs = yr.filter(r => r.cat === c.id);
         return { ...c, volume: rs.reduce((s,r)=>s+r.volumeMl,0), count: rs.length };
@@ -302,22 +326,18 @@
           ${m.days ? `<text x="${x+bw/2+2}" y="${136-hd}" text-anchor="middle">${m.days}天</text>` : ''}`;
       }).join('')}</svg>`;
 
-    const p = s.people, avg = p.length ? p.reduce((a,b)=>a+b,0)/p.length : 0, mx = p.length ? Math.max(...p) : 0;
-    const solo = p.filter(x=>x===1).length;
-    const bands = [
-      { label: '独饮（1 人）', n: solo },
-      { label: '小聚（2–4 人）', n: p.filter(x=>x>=2&&x<=4).length },
-      { label: '多人（5 人以上）', n: p.filter(x=>x>=5).length }
-    ];
-    const bmax = Math.max(1, ...bands.map(b=>b.n));
-    $('#chart-people').innerHTML = `<div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
-      <div><div class="label muted small">平均人数</div><div class="value" style="font-size:20px">${avg.toFixed(1)}<small> 人</small></div></div>
-      <div><div class="label muted small">单次最多</div><div class="value" style="font-size:20px">${mx}<small> 人</small></div></div>
-      <div><div class="label muted small">独饮占比</div><div class="value" style="font-size:20px">${p.length?(solo/p.length*100).toFixed(0):0}<small>%</small></div></div></div>
-      <svg class="chart" viewBox="0 0 320 ${bands.length*30+8}" role="img" aria-label="聚会人数分档">
+    const counts = Object.fromEntries(COMPANIES.map(c => [c.id, s.companies.filter(x => x === c.id).length]));
+    const totalC = s.companies.length;
+    const topC = COMPANIES.reduce((a, b) => counts[b.id] > counts[a.id] ? b : a, COMPANIES[0]);
+    const bands = COMPANIES.map(c => ({ label: c.name, n: counts[c.id] }));
+    const bmax = Math.max(1, ...bands.map(b => b.n));
+    $('#chart-people').innerHTML = `<div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px">
+      <div><div class="label muted small">独酌占比</div><div class="value" style="font-size:20px">${totalC?(counts.solo/totalC*100).toFixed(0):0}<small>%</small></div></div>
+      <div><div class="label muted small">最常见场合</div><div class="value" style="font-size:20px">${totalC?esc(topC.name):'—'}</div></div></div>
+      <svg class="chart" viewBox="0 0 320 ${bands.length*30+8}" role="img" aria-label="人数分档">
       ${bands.map((b,i) => `<text x="0" y="${18+i*30}">${b.label}</text>
-        <rect x="118" y="${6+i*30}" width="${Math.max(2,(b.n/bmax)*130)}" height="16" rx="4" fill="#C9A97E"></rect>
-        <text class="val" x="${122+(b.n/bmax)*130}" y="${18+i*30}">${b.n} 次</text>`).join('')}</svg>`;
+        <rect x="88" y="${6+i*30}" width="${Math.max(2,(b.n/bmax)*130)}" height="16" rx="4" fill="#C9A97E"></rect>
+        <text class="val" x="${92+(b.n/bmax)*130}" y="${18+i*30}">${b.n} 次 · ${totalC?(b.n/totalC*100).toFixed(0):0}%</text>`).join('')}</svg>`;
 
     $('#rules-body').innerHTML = CATEGORIES.map(c =>
       `<tr><td><span class="cat-dot" style="background:${c.color}"></span>${c.name}</td><td>${c.unit}</td><td>${c.hint}</td></tr>`).join('');

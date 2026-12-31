@@ -46,6 +46,7 @@
         </div>
         <button id="btn-today" class="btn ghost">回到今天</button>
       </div>
+      <div id="rhythm-bar" class="rhythm-bar" aria-label="饮酒节律"></div>
       <div class="weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div id="calendar" class="calendar" role="grid" aria-label="当月饮酒月历"></div>
       <p class="legend">点击日期查看当日记录。格内按具体酒品去重展示图片，最多 3 张（手机 2 张），超出显示 ＋N 种；同日多条同一酒品显示 ×N 条。</p>
@@ -71,13 +72,13 @@
           <div class="chart-legend"><span><i class="sw vol"></i>饮酒量</span><span><i class="sw day"></i>饮酒天数</span></div>
         </div>
         <div class="card chart-card">
-          <div class="card-head"><h3>聚会人数概况</h3></div>
+          <div class="card-head"><h3>人数概况</h3><span class="muted small">按场合分档</span></div>
           <div id="chart-people"></div>
         </div>
       </div>
       <div class="card rules-card" id="rules-card">
         <h3>口径说明</h3>
-        <p class="muted small">所有统计以换算后的 ml 为唯一口径；「饮酒次数」为记录条数，「饮酒天数」为去重日期数，同日多条计 1 天。统计范围为本年 1 月 1 日至今日，随记录实时重算。</p>
+        <p class="muted small">所有统计以换算后的 ml 为唯一口径；「饮酒次数」为记录条数，「饮酒天数」为去重日期数，同日多条计 1 天。统计范围为本年 1 月 1 日至今日，随记录实时重算。人数按「独酌 / 朋友小聚 / 众宾欢也」三档记录，不统计具体人数。</p>
         <table class="rules-table"><thead><tr><th>大类</th><th>录入单位</th><th>换算为 ml</th></tr></thead><tbody id="rules-body"></tbody></table>
         <p class="muted small">「杯」类可在录入时按次调整杯容量；换算预览会实时显示。编辑记录时按原始单位回显。</p>
       </div>
@@ -94,6 +95,7 @@
       <label class="field"><span>日期</span><input type="date" id="f-date" required></label>
       <label class="field"><span>酒类大类</span><select id="f-cat"></select></label>
       <label class="field"><span>具体名称</span><select id="f-brand"></select></label>
+      <label class="field"><span>具体款名称（可选，自行填写）</span><input type="text" id="f-variant" maxlength="40" placeholder="如：年份原浆 5、经典 1903、黑牌 12 年"></label>
       <div id="custom-box" class="custom-box hidden">
         <label class="field"><span>自定义具体名称</span><input type="text" id="f-custom-name" maxlength="24" placeholder="如：某款地方酒"></label>
         <label class="field"><span>展示图片</span><select id="f-custom-img"></select></label>
@@ -105,7 +107,11 @@
         <label class="field" id="cup-field"><span>杯容量（ml）</span><input type="number" id="f-cup" min="1" step="1"></label>
       </div>
       <div class="convert-preview" id="convert-preview">≈ 0 ml</div>
-      <label class="field"><span>聚会人数（含本人）</span><input type="number" id="f-people" min="1" step="1" value="1" required></label>
+      <div class="field"><span>人数</span><div id="f-company" class="choice-row" role="radiogroup" aria-label="人数">
+        <label class="choice"><input type="radio" name="company" value="solo" checked><span>独酌</span></label>
+        <label class="choice"><input type="radio" name="company" value="friends"><span>朋友小聚</span></label>
+        <label class="choice"><input type="radio" name="company" value="crowd"><span>众宾欢也</span></label>
+      </div></div>
       <label class="field"><span>备注（可选）</span><input type="text" id="f-note" maxlength="80" placeholder="场合、地点等"></label>
       <p class="form-error hidden" id="form-error"></p>
       <div class="sheet-actions"><button type="button" class="btn ghost" data-close>取消</button><button type="submit" class="btn primary" id="form-submit">保存记录</button></div>
